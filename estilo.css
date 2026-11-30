@@ -380,3 +380,12 @@
   @keyframes crescex{from{transform:scaleX(0)}}   /* só transform: não refaz o layout a cada quadro */
   .efz .c:first-of-type .br{background:none}
   .efz .sb{font-size:calc(1.4*var(--u));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ---- negociado dos bovinos ---- */
+  .ec .negb{display:flex;justify-content:space-between;align-items:baseline;gap:1vw;margin-top:.8vh;padding-top:.8vh;border-top:1px dashed var(--line)}
+  .ec .negb small{font-size:calc(1.5*var(--u));color:var(--muted)} .ec .negb b{font-size:calc(2.2*var(--u));color:#7cc4ff;font-variant-numeric:tabular-nums}
+  .ec .negb em{font-style:normal;font-size:.62em;color:var(--muted);font-weight:400}
+  .efz .sn{font-size:calc(1.4*var(--u));color:#7cc4ff;white-space:nowrap}
+  /* obras (últimos / maiores): uma linha só */
+  .ivr{grid-template-rows:auto;padding-bottom:.25vh} .ivr span{grid-row:auto} .ivr em{grid-row:auto}
+  .ivr b small{color:var(--muted);font-weight:400;font-size:.9em}

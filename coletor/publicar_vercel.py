@@ -81,6 +81,9 @@ def vercel(*args, check=True):
                           encoding="utf-8", errors="replace", check=check, timeout=600)
 
 
+ULTIMA_SAIDA = ""
+
+
 def publicar():
     montar()
     if not (SITE / ".vercel" / "project.json").exists():
@@ -89,6 +92,8 @@ def publicar():
     r = vercel("deploy", "--prod", "--yes", check=False)
     saida = (r.stdout + "\n" + r.stderr).strip()
     mostrar(saida[-600:])
+    global ULTIMA_SAIDA
+    ULTIMA_SAIDA = saida[-300:]
     return r.returncode == 0
 
 

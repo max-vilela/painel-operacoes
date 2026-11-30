@@ -461,6 +461,11 @@ function desenharEstoques(v){
   const vazio = (titulo, icone, cor, cls = "") => `<section class="ec ${cls}" style="--c:${cor}"><h4>${ico(icone)}${titulo}</h4><span class="n sem">–</span><div class="nota">sem leitura</div></section>`;
   const pc = (a, b) => b ? Math.round(a / b * 100) : 0;
 
+  // Negociado dos bovinos = cabeças já programadas para embarque (cronograma de venda), no total e por fazenda
+  const cron = (window.DADOS && window.DADOS.bovinos && window.DADOS.bovinos.cronograma) || [];
+  const negBov = cron.reduce((t, c) => t + c.cabecas, 0), negPorFaz = {};
+  cron.forEach(c => { negPorFaz[c.fazenda] = (negPorFaz[c.fazenda] || 0) + c.cabecas; });
+  window.__negBovFaz = negPorFaz;                       // lido pela tabela por fazenda
   // REBANHO: número + uma barra confinamento/pasto
   const r = v.rebanho;
   let reb = vazio("Rebanho", "boi", "#e6c84a", "full");
@@ -470,7 +475,8 @@ function desenharEstoques(v){
       <div class="linha"><span class="n">${fmt(r.total)}<small>cab.</small></span>
         <div class="comp"><div class="eb"><i style="width:${p1}%;background:#e6c84a"></i><i style="width:${100 - p1}%;background:#8a7a3a"></i></div>
           <div class="el"><div><small><i class="lg" style="--c:#e6c84a"></i>Confinamento</small><b>${fmt(conf)} <em>${p1}%</em></b></div>
-            <div><small><i class="lg" style="--c:#8a7a3a"></i>Pecuária</small><b>${fmt(pasto)} <em>${100 - p1}%</em></b></div></div></div></div></section>`;
+            <div><small><i class="lg" style="--c:#8a7a3a"></i>Pecuária</small><b>${fmt(pasto)} <em>${100 - p1}%</em></b></div></div>
+          ${negBov ? `<div class="negb"><small>Negociado · embarques programados</small><b>${fmt(negBov)} <em>${pc(negBov, r.total)}% do rebanho</em></b></div>` : ""}</div></div></section>`;
   }
 
   // GRÃOS: número + barra negociado/livre + safras (discretas)
@@ -484,7 +490,7 @@ function desenharEstoques(v){
     const negocio = temNeg ? `<div class="eb"><i style="width:${pn}%;background:#e8f5ec"></i><i style="width:${100 - pn}%;background:${cor}"></i></div>
       <div class="el"><div><small><i class="lg" style="--c:#e8f5ec"></i>Negociado</small><b>${fmt(e.negociado)} ${acima ? '<em class="alerta">acima do estoque</em>' : `<em>${pn}%</em>`}</b></div>
         <div><small><i class="lg" style="--c:${cor}"></i>Livre</small><b>${fmt(livre)} <em>${100 - pn}%</em></b></div></div>` : "";
-    const safras = (e.porSafra || []).map(s => `<div><span>${rotSafra(s.safra)}</span><b>${fmt(s.sacas)}</b></div>`).join("");
+    const safras = (e.porSafra || []).slice(0, 2).map(s => `<div><span>${rotSafra(s.safra)}</span><b>${fmt(s.sacas)}</b></div>`).join("");
     return `<section class="ec" style="--c:${cor}"><h4>${ico("armazem")}${nome} em estoque</h4>
       <span class="n">${fmt(e.sacas)}<small>sc</small></span>${negocio}<div class="safras">${safras}</div></section>`;
   };
@@ -744,7 +750,11 @@ function desenharInvest(i){
     (resto > 0 ? `<div class="cpx">+${resto} grupo${resto > 1 ? "s" : ""} menores</div>` : ""));
   const maxF = Math.max(...(i.porFilial || []).map(f => f.valor), 1);
   setHtmlSuave($("ivFaz"), (i.porFilial || []).slice(0, 6).map(f => `<div class="r"><span>${f.filial}</span><div class="b"><i style="width:${f.valor / maxF * 100}%"></i></div><b>${reaisMi(f.valor)}</b></div>`).join(""));
-  setHtmlSuave($("ivRec"), (i.maiores || []).slice(0, 5).map((r, n) => `<div class="ivr"><span>${n + 1}º</span><b>${titulo(r.patrimonio.replace(/^\d+\s*-\s*/, ""))}</b><small>${r.filial}</small><em>${reaisMi(r.valor)}</em></div>`).join(""));
+  // Últimos investimentos: obras com lançamento mais recente (data do BI), com o valor total da obra
+  // (obras abaixo de R$ 1.000 ficam de fora: cadastro com R$ 1 ainda não é investimento)
+  const dm = d => d.slice(0, 5);
+  setHtmlSuave($("ivUlt"), (i.ultimos || []).filter(r => r.valor >= 1000).slice(0, 4).map(r => `<div class="ivr"><span>${dm(r.data)}</span><b>${titulo(r.patrimonio.replace(/^\d+\s*-\s*/, ""))}<small> · ${r.filial}</small></b><em>${reaisMi(r.valor)}</em></div>`).join("") || '<div class="nota">sem leitura das datas</div>');
+  setHtmlSuave($("ivRec"), (i.maiores || []).slice(0, 3).map((r, n) => `<div class="ivr"><span>${n + 1}º</span><b>${titulo(r.patrimonio.replace(/^\d+\s*-\s*/, ""))}<small> · ${r.filial}</small></b><em>${reaisMi(r.valor)}</em></div>`).join(""));
 }
 
 
@@ -764,7 +774,8 @@ function desenharEstoqueFazendas(lista){
     const w = f.bovinos / M.bovinos * 100, pc = f.confinamento / f.bovinos * 100;
     return `<div class="c"><b>${fmt(f.bovinos)}<small>cab.</small></b>
       <span class="br" style="width:${Math.max(w, 2)}%"><i style="width:${pc}%;background:#e6c84a"></i><i style="width:${100 - pc}%;background:#8a7a3a"></i></span>
-      <span class="sb">${f.confinamento ? `conf. ${fmt(f.confinamento)} · ` : ""}pec. ${fmt(f.pecuaria)}</span></div>`;
+      <span class="sb">${f.confinamento ? `conf. ${fmt(f.confinamento)} · ` : ""}pec. ${fmt(f.pecuaria)}</span>
+      ${(window.__negBovFaz || {})[f.fazenda] ? `<span class="sn">negociado ${fmt(window.__negBovFaz[f.fazenda])} cab.</span>` : ""}</div>`;
   };
   setHtmlSuave(el, `<div class="r h"><span></span><span>Bovinos <i class="lg" style="--c:#e6c84a"></i>confinamento <i class="lg" style="--c:#8a7a3a"></i>pecuária</span><span>Soja</span><span>Milho</span><span>Diesel</span></div>` +
     fz.map((f, i) => `<div class="r" style="--i:${i}"><span class="f">${f.fazenda}</span>${bov(f)}${cel(f, "soja", "sc", "#35d07f")}${cel(f, "milho", "sc", "#f2b33d")}${cel(f, "diesel", "L", "#59c3ff")}</div>`).join(""));

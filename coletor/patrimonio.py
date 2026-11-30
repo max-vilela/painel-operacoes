@@ -11,7 +11,7 @@ INVESTIMENTOS (BI 05b9baf3…, página 'Investimentos', filtro Data = ano corren
 import re
 import time
 
-from extracoes import abrir_pagina, frame_relatorio, ler_tabela, num
+from extracoes import _marcado, abrir_pagina, frame_relatorio, ler_tabela, num
 
 GRUPOS_FORA = {"6038", "6039"}          # móveis e informática não entram em 'melhorias da fazenda'
 PREFIXO_MELHORIAS = "6"                 # grupos 6xxx = benfeitorias
@@ -201,6 +201,77 @@ def _dmy(d):
     return d.split("/")[::-1]          # 'dd/mm/aaaa' -> [aaaa, mm, dd] (ordena por data)
 
 
+def marcar_varios(page, idx, rotulos):
+    """Marca vários itens do filtro numa só abertura (rola a lista uma vez). Devolve os que não foram achados."""
+    fr = _abrir_slicer(page, idx)
+    pendentes = set(rotulos)
+    fr.locator(".slicerItemContainer:visible").first.evaluate("""el => { for (let p = el.parentElement; p; p = p.parentElement)
+        if (p.scrollHeight > p.clientHeight + 4) { p.scrollTop = 0; return true; } return false; }""")
+    page.wait_for_timeout(500)
+    for _ in range(80):
+        for item in fr.locator(".slicerItemContainer:visible").all():
+            try:
+                t = item.inner_text().strip()
+            except Exception:
+                continue
+            if t in pendentes:
+                if not _marcado(item):
+                    item.click(); page.wait_for_timeout(700)
+                pendentes.discard(t)
+        if not pendentes:
+            break
+        r = fr.locator(".slicerItemContainer:visible").first.evaluate("""el => { for (let p = el.parentElement; p; p = p.parentElement)
+            if (p.scrollHeight > p.clientHeight + 4) { const a = p.scrollTop; p.scrollTop += 200; return p.scrollTop !== a; } return false; }""")
+        page.wait_for_timeout(200)
+        if not r:
+            break
+    _fechar_slicer(page)
+    return sorted(pendentes)
+
+
+def _data_key(d):
+    return d.split("/")[::-1] if re.fullmatch(r"\d\d/\d\d/\d{4}", d) else ["0"]
+
+
+def ultimos_investimentos(page, esperar, grupos, todas, quantos=8):
+    """Obras com lançamento mais recente (só melhorias). Página 'Investimentos' (tem a data): marca todos os grupos de
+    melhorias, ordena a tabela por Data (mais nova primeiro) e junta os lançamentos por obra. O valor da obra vem de `todas`
+    (soma por obra lida na página agregada), não da soma dos poucos lançamentos lidos aqui."""
+    abrir_pagina(page, "Investimentos", esperar)
+    faltou = marcar_varios(page, 3, grupos)
+    if faltou:
+        raise RuntimeError("ultimos: grupos não achados: " + ", ".join(g[:4] for g in faltou))
+    esperar(page)
+    fr = frame_relatorio(page)
+    cab = fr.locator('[role="columnheader"]').filter(has_text=re.compile(r"^\s*Data\s*$")).first
+    linhas = []
+    for _ in range(3):                                # 1º clique = crescente, 2º = decrescente (confere pelo resultado)
+        cab.click(); page.wait_for_timeout(2500); esperar(page)
+        linhas = ler_tabela(page, 5, max_voltas=3)   # filial, patrimônio, data, investimento, valor
+        datas = [_data_key(l[2]) for l in linhas if re.fullmatch(r"\d\d/\d\d/\d{4}", l[2])]
+        if len(datas) >= 3 and datas[0] >= datas[-1]:
+            break
+    else:
+        raise RuntimeError("ultimos: não consegui ordenar por data decrescente")
+    valor_obra = {(l["filial"], l["patrimonio"]): l["valor"] for l in todas}
+    obras = {}
+    for fil, pat, data, inv, val in linhas:
+        if not re.fullmatch(r"\d\d/\d\d/\d{4}", data):
+            continue
+        o = obras.setdefault((fil, pat), {"filial": fil, "patrimonio": pat, "data": data, "itens": 0})
+        o["itens"] += 1
+        if _data_key(data) > _data_key(o["data"]):
+            o["data"] = data
+    out = []
+    for (fil, pat), o in obras.items():
+        v = valor_obra.get((fil, pat))
+        if v is None:                                 # obra sem grupo de melhoria na lista (ex.: máquina): ignora
+            continue
+        out.append(dict(o, valor=round(v, 2)))
+    out.sort(key=lambda o: _data_key(o["data"]), reverse=True)
+    return out[:quantos]
+
+
 def investimentos(page, esperar):
     abrir_pagina(page, "Investimentos - Exel", esperar)
     ano = texto_do_slicer(page, 0)
@@ -229,6 +300,12 @@ def investimentos(page, esperar):
             todas.append(dict(l, grupo=nome))
     if anterior:
         trocar(page, 3, anterior, None)               # volta a 'Todos'
+    ultimos = []
+    try:
+        ultimos = ultimos_investimentos(page, esperar, grupos, todas)
+        print(f"  investimentos: {len(ultimos)} obras recentes", flush=True)
+    except Exception as e:                            # a lista de recentes é um extra: não derruba o resto
+        print("  AVISO investimentos (recentes):", str(e)[:140])
     soma = sum(g["valor"] for g in por_grupo)
     if total and soma > total * 1.001:
         raise RuntimeError(f"investimentos: melhorias somam {soma:,.0f}, mais que o total do BI ({total:,.0f}): filtro acumulou grupos")
@@ -243,5 +320,5 @@ def investimentos(page, esperar):
         "grupos": sorted(por_grupo, key=lambda g: -g["valor"]),
         "porFilial": sorted(({"filial": d["filial"], "obras": d["obras"], "valor": round(d["valor"], 2)} for d in por_filial.values()),
                             key=lambda d: -d["valor"]),
-        "maiores": maiores,
+        "maiores": maiores, "ultimos": ultimos,
     }

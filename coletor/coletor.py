@@ -296,11 +296,8 @@ def cmd_coletar(args):
     )
     print("gravado", SAIDA)
     publicar(SAIDA)
-    try:                                  # painel no Vercel (link interno): uma falha aqui não derruba a coleta
-        import publicar_vercel
-        print("vercel:", "publicado" if publicar_vercel.publicar() else "FALHOU (o painel do SharePoint foi atualizado normalmente)")
-    except Exception as e:
-        print("  AVISO vercel:", str(e)[:150])
+    # O Vercel é atualizado pelo vigia (vigia_vercel.py, na sessão do usuário): a CLI não enxerga o login dentro da tarefa agendada.
+    print("vercel: o vigia publica em até ~1 min")
 
 
 def main():
