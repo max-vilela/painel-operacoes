@@ -16,6 +16,20 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 SITE = RAIZ / "vercel-site"
+
+
+
+def origem():
+    """De onde vêm os arquivos publicados: a pasta OFICIAL do painel (a do SharePoint, em destino.txt, a mesma que a TV abre),
+    não a pasta de trabalho. Assim código em teste no localhost não vaza para o Vercel; o publicar_painel.py copia o código
+    para a pasta oficial antes de publicar, e o coletor copia o bi.js para lá a cada coleta."""
+    try:
+        d = Path((Path(__file__).resolve().parent / "destino.txt").read_text(encoding="utf-8").strip())
+        if d.is_dir():
+            return d
+    except OSError:
+        pass
+    return RAIZ
 NOME = Path(__file__).resolve().parent / "vercel_projeto.txt"
 ARQUIVOS = ["index.html", "estilo.css", "painel.js", "fazendas.js", "data.js", "bi.js", "mercado.js"]
 
@@ -45,7 +59,7 @@ def nome_do_projeto():
 def montar():
     SITE.mkdir(exist_ok=True)
     for a in ARQUIVOS:
-        src = RAIZ / a
+        src = origem() / a
         if not src.exists():
             print("AVISO: falta", a)
             continue

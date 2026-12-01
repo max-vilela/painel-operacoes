@@ -39,6 +39,7 @@ RELATORIOS = {
     "plantio": "55cf318b-874c-4c2c-8ed8-a4b901ccd4f9",      # Indicadores de Plantio
     "colheita_soja": "e54486e0-b7ff-4bba-a0a8-c96f3ef61f94",  # Indicadores Colheita Soja
     "colheita_milho": "a48e797b-fd6b-434f-9fa8-c96bd6e3efcc", # Indicadores Colheita Milho
+    "checkin": "6ce9ff70-0fee-4e3b-8f22-03dad29669ee",        # Painel Checkin (portaria: caminhões no pátio)
     "ativos": "7def702b-200c-4f52-8108-d217b456fe9e",         # Ativo Fixo (quantidade de máquinas e ativos)
     "invest": "05b9baf3-7931-4787-abff-de2fb6351c06",         # Investimentos (melhorias da fazenda)
     "compras": "dbe070ab-7322-4ded-ae7e-1c647798e5a9",       # Compras (pedidos x documento de entrada)
@@ -184,6 +185,8 @@ def _ok(dados, fonte):
     if fonte == "mortes":
         m = v.get("mortes") or {}
         return m.get("total") is not None and bool(m.get("mes"))      # sem a parte do mês a coluna do painel fica vazia
+    if fonte == "checkin":
+        return isinstance(v.get("checkin"), list)      # lista vazia = pátio sem embarque
     if fonte == "ativos":
         t = (v.get("ativos") or {}).get("tipos") or []
         return len(t) >= 15 and bool((v.get("ativos") or {}).get("porFilial"))
@@ -195,10 +198,10 @@ def _ok(dados, fonte):
     return True
 
 
-FONTES = ["bovinos", "graos", "estoque", "rh", "plantio", "colheita", "mortes", "compras", "ativos", "investimentos"]
+FONTES = ["bovinos", "graos", "estoque", "rh", "plantio", "colheita", "mortes", "compras", "ativos", "investimentos", "checkin"]
 CHAVES_VISAO = {"estoque": ["rebanho", "estoqueGraos", "combustivel", "estoquePorFazenda"], "rh": ["rh"], "plantio": ["plantio"],
                 "colheita": ["colheita"], "mortes": ["mortes"], "compras": ["compras"],
-                "ativos": ["ativos"], "investimentos": ["investimentos"]}
+                "ativos": ["ativos"], "investimentos": ["investimentos"], "checkin": ["checkin"]}
 
 
 def mesclar_com_anterior(dados, agora, puladas=()):

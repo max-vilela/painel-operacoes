@@ -15,10 +15,16 @@ from datetime import date, datetime
 
 PORTA_CDP = 9333
 # Horas mínimas entre leituras de cada fonte (0 = toda coleta). A coleta roda de 2 em 2 h.
-INTERVALO_H = {"bovinos": 0, "graos": 0, "estoque": 0, "mortes": 4, "compras": 4, "plantio": 8, "colheita": 8, "rh": 8,
-              "ativos": 24, "investimentos": 24}
+# Frequência pedida pelo Max (01/12/2026). A tarefa agendada roda a cada 30 min (8h30-18h30) e lê só o que venceu.
+INTERVALO_H = {"checkin": 0.5,        # check-in da portaria: a cada 30 min
+               "bovinos": 1, "mortes": 1,                  # as demais telas: mais frequente que as da lista
+               "compras": 2,          # pedidos de compra
+               "graos": 3,            # contratos de grãos
+               "plantio": 24, "colheita": 24, "rh": 24, "ativos": 24, "investimentos": 24,   # 1 vez por dia
+               "estoque": 24}         # o estoque usa horários fixos (HORARIOS), não o intervalo
+HORARIOS = {"estoque": ["11:00", "17:00"]}   # lê na 1ª coleta depois de cada horário (e na 1ª vez, se nunca leu)
 TOLERANCIA_MIN = 20          # a coleta "atrasa" alguns minutos: 3h50 de idade já conta como 4 h
-ORDEM = ["compras", "rh", "graos", "bovinos", "plantio", "colheita", "estoque", "mortes", "ativos", "investimentos"]   # as mais demoradas primeiro
+ORDEM = ["compras", "rh", "graos", "bovinos", "checkin", "plantio", "colheita", "estoque", "mortes", "ativos", "investimentos"]   # as mais demoradas primeiro
 TENTATIVAS = 2
 SOLO = {"investimentos"}     # a rolagem do filtro de grupos só funciona com a aba sozinha: roda depois das paralelas
 
@@ -126,7 +132,13 @@ def t_investimentos(page, ctx):
     return {"visao": {"investimentos": investimentos(page, ctx["esperar"])}}
 
 
-TAREFAS = {"ativos": t_ativos, "investimentos": t_investimentos, "bovinos": t_bovinos, "graos": t_graos, "estoque": t_estoque, "rh": t_rh, "plantio": t_plantio,
+def t_checkin(page, ctx):
+    from checkin import checkins_abertos
+    _abrir(page, ctx, "checkin")
+    return {"visao": {"checkin": checkins_abertos(page, ctx["esperar"])}}
+
+
+TAREFAS = {"checkin": t_checkin, "ativos": t_ativos, "investimentos": t_investimentos, "bovinos": t_bovinos, "graos": t_graos, "estoque": t_estoque, "rh": t_rh, "plantio": t_plantio,
            "colheita": t_colheita, "mortes": t_mortes, "compras": t_compras}
 
 
@@ -151,10 +163,17 @@ def vencidas(anterior, forcar, agora=None):
         if forcar or h == 0 or not ult:
             out.append(nome); continue
         try:
-            idade_min = (agora - datetime.fromisoformat(ult)).total_seconds() / 60
+            ult_dt = datetime.fromisoformat(ult)
         except ValueError:
             out.append(nome); continue
-        if idade_min >= h * 60 - TOLERANCIA_MIN:
+        if nome in HORARIOS:                  # horário fixo: venceu se já passou um horário de hoje e a leitura é anterior a ele
+            for hm in HORARIOS[nome]:
+                hh, mm = map(int, hm.split(":"))
+                marco = agora.replace(hour=hh, minute=mm, second=0, microsecond=0)
+                if agora >= marco and ult_dt < marco:
+                    out.append(nome); break
+            continue
+        if (agora - ult_dt).total_seconds() / 60 >= h * 60 - TOLERANCIA_MIN:
             out.append(nome)
     return out
 

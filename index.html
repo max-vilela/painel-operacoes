@@ -14,9 +14,13 @@
   <header>
     <div><h1>Painel de Operações</h1><div class="sub">BOVINOS · GRÃOS · ESTOQUES · COMPRAS · MÁQUINAS · INVESTIMENTOS · PESSOAS · CLIMA · MERCADO</div></div>
     <div id="exemploTag"></div>
+    <div class="st"><span class="dot" id="dot"></span><span id="upd">sem dados</span></div>
     <div class="dolar" id="dolar" title="Dólar comercial (AwesomeAPI)"><span class="l">DÓLAR</span> <b id="dolarV">--</b> <span id="dolarVar"></span></div>
     <div class="clock" id="clock">--:--:--</div>
   </header>
+
+  <!-- FAIXA DE COTAÇÕES: logo abaixo do título -->
+  <div class="faixa"><div class="marq" id="marqBox"><div class="marq-in" id="marq"></div></div></div>
 
   <!-- ESQUERDA: RADAR (fixo) -->
   <section class="panel">
@@ -30,7 +34,7 @@
     <div class="prog"><i id="prog"></i></div>
     <div class="slides">
 
-      <div class="slide" id="sVendas" data-titulo="Vendas · grãos e bovinos" data-ico="contrato" data-cheio="1">
+      <div class="slide" id="sVendas" data-titulo="Vendas · grãos" data-ico="contrato" data-cheio="1" data-seg="45">
         <div class="vCols">
           <div class="vCol">
             <div class="vCab"><i class="ico" data-i="trigo"></i>Grãos · contratos de venda</div>
@@ -38,7 +42,17 @@
         <h3><span><i class="ico" data-i="contrato"></i>Contratos com saldo a entregar</span> <small id="gPag"></small></h3>
         <div id="gContratos"></div>
                 </div>
-          <div class="vCol bov">
+          <div class="vCol">
+            <div class="vCab"><i class="ico" data-i="caminhao"></i>Pátio agora · embarques de grãos <small id="ptResumo"></small></div>
+            <div class="ptCols" id="ptCols"></div>
+            <div class="nota" id="ptNota"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide" id="sBov" data-titulo="Vendas · bovinos" data-ico="boi" data-cheio="1" data-seg="45">
+        <div class="vCols">
+          <div class="vCol">
             <div class="vCab"><i class="ico" data-i="boi"></i>Bovinos</div>
         <div class="big3">
           <div class="kpi"><div class="l"><i class="ico" data-i="caminhao"></i>Embarcado no mês</div><div class="v" id="bEmb">–</div><div class="a">no ano <b id="bEmbAno">–</b></div></div>
@@ -49,7 +63,12 @@
         <h3><span><i class="ico" data-i="caminhao"></i>Próximos embarques</span><small id="embResumo"></small></h3>
         <div class="embh"><span>Dia · frigorífico, fazenda e cabeças</span><span>Total do dia</span></div>
         <div class="emb" id="bCrono"></div>
-                </div>
+                                </div>
+          <div class="vCol">
+            <div class="vCab"><i class="ico" data-i="caminhao"></i>Pátio agora · embarques de bovinos <small id="pbResumo"></small></div>
+            <div class="ptCols" id="pbCols"></div>
+            <div class="nota" id="pbNota"></div>
+          </div>
         </div>
       </div>
 
@@ -81,7 +100,7 @@
         <div class="nota" id="mNota">cantina = abate para consumo, fora das mortes</div>
       </div>
 
-      <div class="slide" id="sPlant" data-titulo="Plantio e colheita" data-ico="broto">
+      <div class="slide" id="sPlant" data-titulo="Plantio e colheita" data-ico="broto" data-chuva="1">
         <div class="est" id="plGrid"></div>
       </div>
 
@@ -144,10 +163,6 @@
     <div class="chuva suave entra" id="chuva"></div>
   </section>
 
-  <footer>
-    <div class="marq" id="marqBox"><div class="marq-in" id="marq"></div></div>
-    <div><span class="dot" id="dot"></span><span id="upd">sem dados</span></div>
-  </footer>
 </div>
 
 <script src="painel.js"></script>

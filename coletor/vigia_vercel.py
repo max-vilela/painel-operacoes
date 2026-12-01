@@ -4,7 +4,7 @@ Por que existe: a CLI do Vercel não enxerga o login do usuário quando roda den
 ("Logged out"), mas funciona numa sessão normal. Este vigia roda na sessão do usuário (atalho na pasta Inicializar do
 Windows) e faz a publicação por lá.
 
-- Confere os arquivos do painel a cada 30 s; se algum mudou, espera 25 s (a coleta ainda pode estar gravando/copiando) e publica.
+- Confere os arquivos da pasta OFICIAL do painel (a do SharePoint, ver publicar_vercel.origem) a cada 30 s; se algum mudou, espera 25 s (a coleta ainda pode estar gravando/copiando) e publica.
 - No máximo 1 publicação a cada 10 min (as cotações mudam o mercado.js toda hora); mudanças no meio do intervalo esperam.
 - Se a publicação falhar, tenta de novo em 5 min.
 - Uma instância só (porta local 48123). Log em coletor/vigia_vercel.log.
@@ -37,7 +37,7 @@ def log(msg):
 def assinatura():
     out = []
     for a in ARQUIVOS:
-        p = RAIZ / a
+        p = publicar_vercel.origem() / a
         try:
             st = p.stat()
             out.append((a, st.st_mtime_ns, st.st_size))

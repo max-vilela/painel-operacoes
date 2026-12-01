@@ -9,14 +9,14 @@
   html,body{height:100%;background:var(--bg);color:var(--text);
     font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden}
   .app{display:grid;height:100vh;padding:1vh 1vw;gap:1vh 1vw;
-    grid-template-rows:6vh 1fr minmax(14.4vh,auto) 4.8vh;
+    grid-template-rows:6vh 4.6vh 1fr minmax(14.4vh,auto);
     grid-template-columns:54fr 46fr;transition:grid-template-columns .5s}
   .app.largo{grid-template-columns:30fr 70fr}
   header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
     border:1px solid var(--line);background:var(--panel);padding:0 1.2vw;border-radius:.6vh}
   header h1{font-size:calc(2.69*var(--u));letter-spacing:.25em;text-transform:uppercase;color:var(--accent)}
   header .sub{font-size:calc(1.57*var(--u));color:var(--muted);letter-spacing:.12em}
-  .dolar{font-size:calc(2.69*var(--u));font-variant-numeric:tabular-nums;margin-left:auto;margin-right:2.5vw;white-space:nowrap}
+  .dolar{font-size:calc(2.69*var(--u));font-variant-numeric:tabular-nums;margin-right:2.5vw;white-space:nowrap}
   .dolar .l{font-size:calc(1.4*var(--u));color:var(--muted);letter-spacing:.15em;margin-right:.3vw}
   .dolar b{font-weight:700;color:var(--accent2)}
   .dolar span#dolarVar{font-size:calc(1.68*var(--u));margin-left:.3vw}
@@ -109,7 +109,7 @@
   .up{color:var(--accent)} .down{color:var(--bad)} .flat{color:var(--muted)}
   .tag{display:inline-block;padding:.1vh .5vw;border:1px solid var(--accent2);color:var(--accent2);
        border-radius:1vh;font-size:calc(1.4*var(--u));letter-spacing:.1em}
-  footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+  .faixa{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
     font-size:calc(1.57*var(--u));color:var(--muted);border:1px solid var(--line);background:var(--panel);
     border-radius:.6vh;padding:0 1.2vw;white-space:nowrap;overflow:hidden}
   /* faixa rolante de cotações (estilo faixa de notícias): desliza para a esquerda, em laço contínuo */
@@ -117,7 +117,6 @@
     -webkit-mask-image:linear-gradient(90deg,transparent,#000 2.5%,#000 97.5%,transparent);mask-image:linear-gradient(90deg,transparent,#000 2.5%,#000 97.5%,transparent)}
   .marq-in{display:inline-flex;align-items:center;white-space:nowrap;will-change:transform}
   .marq:hover .marq-in{animation-play-state:paused}
-  @keyframes marq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
   .mg{display:inline-flex;align-items:center;gap:2vw;padding-right:2vw}
   .mi{display:inline-flex;align-items:baseline;gap:.5vw;font-size:calc(2*var(--u));color:var(--text)}
   .mi b{color:var(--accent2);letter-spacing:.08em} .mi small{font-size:.7em;color:var(--muted)}
@@ -176,10 +175,10 @@
   .emb .dia .tt{font-size:calc(2.3*var(--u));font-variant-numeric:tabular-nums;text-align:right}
   .emb .dia.tot{flex:0 0 auto;border-top:2px solid var(--line);border-bottom:0;padding:.5vh 0;color:var(--accent2)} .emb .dia.tot .its{color:var(--muted)}
   .emb .dia.sum{flex:0 0 auto;border:0;padding:.2vh 0;color:var(--muted)} .emb .dia.sum .d,.emb .dia.sum .tt{font-size:calc(1.7*var(--u));font-weight:400}
-  #sVendas #bReb{display:none}   /* o rebanho já está na aba Estoques: aqui o espaço é da lista de embarques */
-  #sVendas .big3 .kpi{padding:.8vh 1vw} #sVendas .big3 .kpi .v{font-size:calc(4.6*var(--u))}
-  #sVendas tr.tot td{border-top:1px solid var(--line);font-weight:700;color:var(--accent2);font-size:calc(1.7*var(--u))}
-  #sVendas tr.sum td{color:var(--muted)}
+  #sBov #bReb{display:none}   /* o rebanho já está na aba Estoques: aqui o espaço é da lista de embarques */
+  #sBov .big3 .kpi{padding:.8vh 1vw} #sBov .big3 .kpi .v{font-size:calc(4.6*var(--u))}
+  #sBov tr.tot td{border-top:1px solid var(--line);font-weight:700;color:var(--accent2);font-size:calc(1.7*var(--u))}
+  #sBov tr.sum td{color:var(--muted)}
   .gcols{display:grid;grid-template-columns:1fr 1fr;gap:1vw}
   .gcol{background:var(--panel2);border:1px solid var(--line);border-radius:.5vh;padding:.9vh 1vw}
   .gcol .p{display:flex;justify-content:space-between;align-items:baseline;gap:.8vw}
@@ -389,3 +388,62 @@
   /* obras (últimos / maiores): uma linha só */
   .ivr{grid-template-rows:auto;padding-bottom:.25vh} .ivr span{grid-row:auto} .ivr em{grid-row:auto}
   .ivr b small{color:var(--muted);font-weight:400;font-size:.9em}
+
+  /* ---- Pátio agora: colunas por fazenda (contratos + caminhões em check-in) ---- */
+  .vCab small{margin-left:auto;font-size:calc(1.5*var(--u));letter-spacing:.02em;text-transform:none;color:var(--muted);font-weight:400}
+  .ptCols{display:grid;gap:.8vw;flex:1;min-height:0}
+  .ptf{display:flex;flex-direction:column;gap:.8vh;min-width:0;min-height:0;background:#0a1c14;border:1px solid var(--line);border-radius:.6vh;padding:.9vh .7vw}
+  .ptf h4{display:flex;flex-direction:column;font-size:calc(2.1*var(--u));color:var(--text);border-bottom:2px solid var(--accent2);padding-bottom:.5vh}
+  .ptf h4 small{font-size:calc(1.45*var(--u));color:var(--accent2);font-weight:600}
+  .ptcs{display:flex;flex-direction:column;gap:.5vh}
+  .ptc{font-size:calc(1.45*var(--u));line-height:1.25;color:var(--text)} .ptc b{color:var(--accent2)}
+  .ptc span{display:block;color:var(--muted)} .ptc em{font-style:normal;color:#f2b33d}
+  .ptks{display:grid;grid-template-columns:repeat(var(--k,1),minmax(0,1fr));align-content:start;gap:.45vh .5vw;flex:1;min-height:0;overflow:hidden;border-top:1px solid var(--line);padding-top:.7vh}
+  .ptks .ptv{grid-column:1/-1}
+  .ptk{display:grid;grid-template-columns:auto 1fr;gap:0 .5vw;align-items:baseline;padding:.35vh .45vw;border-radius:.4vh;background:#0f2a1e}
+  .ptk b{font-size:calc(1.75*var(--u));font-variant-numeric:tabular-nums;letter-spacing:.04em}
+  .ptk em{font-style:normal;text-align:right;font-size:calc(1.5*var(--u));color:var(--accent)}
+  .ptk span{grid-column:1/-1;font-size:calc(1.4*var(--u));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ptk.longo em{color:#f2b33d}
+  .ptv{font-size:calc(1.45*var(--u));color:var(--muted)}
+  #sVendas .vCols{grid-template-columns:38fr 62fr}            /* o pátio precisa de mais largura que a lista de contratos */
+  .ptk em{white-space:nowrap} .ptf h4{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* indicador de atualização no cabeçalho (era no rodapé) */
+  header .st{font-size:calc(1.5*var(--u));color:var(--muted);white-space:nowrap;margin-left:auto;margin-right:2vw}
+  .faixa .marq{margin-right:0}
+  #sBov .vCols{grid-template-columns:44fr 56fr}
+  /* faixa de cotações: sem mask-image (forçava redesenhar a faixa toda a cada quadro e a rolagem engasgava);
+     as pontas esmaecem com duas sombras fixas por cima e o texto desliza só com transform (GPU) */
+  .faixa .marq{-webkit-mask-image:none;mask-image:none;position:relative;contain:paint}
+  .faixa .marq::before,.faixa .marq::after{content:"";position:absolute;top:0;bottom:0;width:3vw;z-index:1;pointer-events:none}
+  .faixa .marq::before{left:0;background:linear-gradient(90deg,var(--panel),transparent)}
+  .faixa .marq::after{right:0;background:linear-gradient(270deg,var(--panel),transparent)}
+  .faixa .marq-in{transform:translate3d(0,0,0);backface-visibility:hidden}
+  @keyframes marq{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+  /* sem a chuva (todas as abas menos plantio/colheita): a linha da chuva some e o assunto ocupa a altura */
+  .app.semchuva{grid-template-rows:6vh 4.6vh 1fr 0}
+  .app.semchuva > .chuvaP{display:none}
+
+  /* ---- Estoque por fazenda: tabela (substitui a versão com barras em cada célula) ---- */
+  .efz{display:flex;flex-direction:column;flex:1;min-height:0}
+  .efz .er{display:grid;grid-template-columns:8.5vw repeat(7,minmax(0,1fr));gap:0 .9vw;align-items:center;padding:0 .6vw;flex:1 1 0;min-height:0;border-radius:.4vh}
+  .efz .er:nth-child(odd):not(.g):not(.h):not(.tot){background:#0c2219}
+  .efz .er.g,.efz .er.h{flex:none}
+  .efz .er.g span{font-size:calc(1.5*var(--u));font-weight:600;text-align:center;padding-bottom:.35vh;border-bottom:2px solid}
+  .efz .gb{color:#e6c84a;border-color:#e6c84a} .efz .gg{color:#35d07f;border-color:#35d07f} .efz .gd{color:#59c3ff;border-color:#59c3ff}
+  .efz .er.h{padding-top:.6vh;padding-bottom:.6vh}
+  .efz .er.h span{font-size:calc(1.45*var(--u));color:var(--muted);text-align:right}
+  .efz .er .f{font-size:calc(2*var(--u));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .efz .er b{font-size:calc(2.2*var(--u));font-weight:600;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .efz .er b.bovinos{font-weight:700}
+  .efz .er b.confinamento,.efz .er b.pecuaria{font-weight:400;color:#d8cfa0}
+  .efz .er b.negociado{font-weight:400;color:#7cc4ff}
+  .efz .er .z{color:#2f5a46;font-weight:400}
+  .efz .er.tot{border-top:2px solid var(--line);border-radius:0;margin-top:.4vh}
+  .efz .er.tot .f,.efz .er.tot b{color:var(--accent2);font-weight:700}
+  #sEst .vCols{grid-template-columns:42fr 58fr}
+  .efz .er{grid-template-columns:7.2vw repeat(7,minmax(0,1fr));gap:0 .7vw}
+  .efz .er b{font-size:calc(2.05*var(--u))}
+  .efz .er.g span:first-child{border:0}
+  .ptk i{grid-column:1/-1;font-style:normal;font-size:calc(1.4*var(--u));color:var(--accent2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .efz .er{grid-template-columns:8.8vw repeat(7,minmax(0,1fr))} .ec .negb small,.ec .negb b{white-space:nowrap}

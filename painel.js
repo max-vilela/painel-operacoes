@@ -6,12 +6,13 @@
    ============================================================ */
 const CFG = {
   dadosMin: 10,        // relê data.js e bi.js (arquivos LOCAIS: custa quase nada). Quem pesa é o coletor.
+  checkinFusoMin: -60,  // horário do check-in (Protheus) vem em Brasília; as fazendas estão no fuso de Cuiabá (1 h a menos)
   radarZoomLargo: 6,   // zoom do radar enquanto uma aba larga (compras) deixa o mapa estreito: assim todas as fazendas continuam à vista
   radarMin: 10,        // recarrega o mapa de radar
   previsaoMin: 60,     // previsão de chuva 5 dias (Open-Meteo)
   climaAtrasoDias: 1,  // chuva medida mais velha que isso fica em laranja ("há N d")
   relogioSeg: 1,
-  carrosselSeg: 20,        // tempo de cada assunto no bloco da direita (bovinos, grãos, estoques, mercado)
+  carrosselSeg: 12,        // tempo padrão de cada assunto (as abas de vendas usam data-seg = 45 no index.html)
   embarquesNaTela: 7,     // máximo de DIAS de embarque na tela (de qualquer mês); o que passar disso entra na linha "+ N dias"
   contratosNaTela: 9,      // máximo de contratos com saldo listados no assunto Grãos (vencimento mais próximo primeiro); passou disso, o título avisa quantos faltam
   janelaColeta: ["08:30", "19:00"],  // fora dessa janela o painel NÃO acusa atraso (à noite não há coleta)
@@ -260,6 +261,7 @@ function desenharEmbarques(embarques, refMes){
 
 // Grãos: soja e milho lado a lado (safra mais recente de cada) + os contratos com saldo que vencem primeiro.
 function desenharGraos(lista){
+  desenharPatio(lista, window.DADOS && window.DADOS.visao && window.DADOS.visao.checkin);
   if(!lista.length){ setHtmlSuave($("gCols"), `<div class="nota">Sem leitura dos contratos de grãos.</div>`); setHtmlSuave($("gContratos"), ""); $("gPag").textContent = ""; return; }
   const dm = iso => iso.split("-").reverse().slice(0, 2).join("/");
   setHtmlSuave($("gCols"), lista.map(g => {
@@ -290,7 +292,7 @@ function desenharGraos(lista){
     return `<div class="ctr">
       <div class="t"><b>${c.ctr} · ${c.produto} · ${c.cliente}</b><span>${c.fazenda} · vence ${c.vence}</span></div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="m"><span>${fmt(c.entregueSacas)} de ${fmt(c.contratadoSacas)} sc</span><span>saldo <em>${fmt(saldo)}</em> sc</span></div>
+      <div class="m"><span>${fmt(c.entregueSacas)} de ${fmt(c.contratadoSacas)} sc</span><span>faltam <em>${fmt(saldo)}</em> sc</span></div>
     </div>`;
   }).join("") : `<div class="nota">Nenhum contrato com saldo.</div>`);
 }
@@ -327,11 +329,12 @@ let slideAtual = -1;
 // Bolinhas clicáveis: vão direto ao assunto e o tempo de troca recomeça a contar dali.
 $("dots").innerHTML = slides.map(s => `<i role="button" tabindex="0" title="${s.dataset.titulo}" aria-label="Mostrar ${s.dataset.titulo}"></i>`).join("");
 let relogioCarrossel = null;
+// Tempo de cada assunto: data-seg no slide (as abas de vendas ficam mais tempo); sem ele, CFG.carrosselSeg.
+const tempoSlide = s => +(s && s.dataset.seg) || CFG.carrosselSeg;
 function irPara(n){
-  clearInterval(relogioCarrossel);
-  slideAtual = (n - 1 + slides.length) % slides.length;   // proximoSlide avança 1
+  clearTimeout(relogioCarrossel);
+  slideAtual = (n - 1 + slides.length) % slides.length;   // proximoSlide avança 1 e agenda a próxima troca
   proximoSlide();
-  relogioCarrossel = setInterval(proximoSlide, CFG.carrosselSeg * 1000);
 }
 [...$("dots").children].forEach((d, i) => {
   d.addEventListener("click", () => irPara(i));
@@ -353,11 +356,16 @@ function proximoSlide(){
   atualizarIdade();
   $("carIco").innerHTML = svgIcone(s.dataset.ico);
   [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i === slideAtual));
+  const seg = tempoSlide(s);
+  clearTimeout(relogioCarrossel);
+  relogioCarrossel = setTimeout(proximoSlide, seg * 1000);
   const p = $("prog");                       // barrinha que enche até a próxima troca
   p.style.transition = "none"; p.style.width = "0";
   if(!reduzir) requestAnimationFrame(() => requestAnimationFrame(() => {
-    p.style.transition = `width ${CFG.carrosselSeg}s linear`; p.style.width = "100%";
+    p.style.transition = `width ${seg}s linear`; p.style.width = "100%";
   }));
+  // chuva por fazenda só na aba de plantio e colheita; nas outras o espaço fica para o assunto
+  app.classList.toggle("semchuva", !s.dataset.chuva);
 }
 
 // Janela em que o coletor deve estar rodando (CFG.janelaColeta): fora dela, dado "velho" é esperado e não vira alarme.
@@ -378,10 +386,10 @@ function textoIdade(iso){
   return { quando, dur, min };
 }
 // De que fonte vem cada assunto do carrossel (a idade mostrada é a da fonte MAIS ANTIGA do assunto)
-const FONTE_ABA = { sVendas: ["graos", "bovinos"], sMortes: ["mortes"], sPlant: ["plantio", "colheita"],
+const FONTE_ABA = { sVendas: ["graos", "checkin"], sBov: ["bovinos", "checkin"], sMortes: ["mortes"], sPlant: ["plantio", "colheita"],
                     sEst: ["estoque", "graos"], sCompras: ["compras"], sFrota: ["ativos"], sInvest: ["investimentos"], sRH: ["rh"] };
 const ROTULO_FONTE = { bovinos: "bovinos", graos: "grãos", estoque: "estoques", rh: "funcionários", plantio: "plantio",
-                       colheita: "colheita", mortes: "mortes", compras: "compras", ativos: "máquinas e ativos", investimentos: "investimentos", mercado: "cotações" };
+                       colheita: "colheita", mortes: "mortes", compras: "compras", ativos: "máquinas e ativos", investimentos: "investimentos", checkin: "check-in", mercado: "cotações" };
 function atualizarIdade(){
   const el = $("idade"), aba = slides[slideAtual], d = window.DADOS;
   if(!el || !aba || !d) return;
@@ -444,7 +452,7 @@ async function carregarDados(){
   // Hora em que cada fonte foi lida pela última vez (coletor grava bi.fontes; coletas antigas: usa a hora geral)
   const f = (bi && bi.fontes) || {};
   d.fontes = {};
-  ["bovinos", "graos", "estoque", "rh", "plantio", "colheita", "mortes", "compras", "ativos", "investimentos"].forEach(k => d.fontes[k] = f[k] || (bi && bi.atualizadoEm) || null);
+  ["bovinos", "graos", "estoque", "rh", "plantio", "colheita", "mortes", "compras", "ativos", "investimentos", "checkin"].forEach(k => d.fontes[k] = f[k] || (bi && bi.atualizadoEm) || null);
   d.fontes.mercado = (d.mercado && d.mercado.atualizadoEm) || null;
   d.falhas = (bi && bi.falhas) || [];
   render(d); desenharFaixa(bi && bi.visao); atualizarStatus();
@@ -476,7 +484,7 @@ function desenharEstoques(v){
         <div class="comp"><div class="eb"><i style="width:${p1}%;background:#e6c84a"></i><i style="width:${100 - p1}%;background:#8a7a3a"></i></div>
           <div class="el"><div><small><i class="lg" style="--c:#e6c84a"></i>Confinamento</small><b>${fmt(conf)} <em>${p1}%</em></b></div>
             <div><small><i class="lg" style="--c:#8a7a3a"></i>Pecuária</small><b>${fmt(pasto)} <em>${100 - p1}%</em></b></div></div>
-          ${negBov ? `<div class="negb"><small>Negociado · embarques programados</small><b>${fmt(negBov)} <em>${pc(negBov, r.total)}% do rebanho</em></b></div>` : ""}</div></div></section>`;
+          ${negBov ? `<div class="negb"><small>Negociado (embarques programados)</small><b>${fmt(negBov)} <em>${pc(negBov, r.total)}%</em></b></div>` : ""}</div></div></section>`;
   }
 
   // GRÃOS: número + barra negociado/livre + safras (discretas)
@@ -518,6 +526,8 @@ function desenharFaixa(v){
   desenharCompras(v.compras);
   desenharFrota(v.ativos);
   desenharInvest(v.investimentos);
+  desenharPatio((window.DADOS || {}).graos, v.checkin);   // depois que a visão (com o check-in) chegou
+  desenharPatioBov(((window.DADOS || {}).bovinos || {}).cronograma, v.checkin);
 }
 
 const fmt1 = n => n.toLocaleString("pt-BR", { minimumFractionDigits:1, maximumFractionDigits:1 });
@@ -687,7 +697,7 @@ const reais = n => "R$ " + fmt(Math.round(n));
 function desenharCompras(lista){
   const el = $("cpGrid"); if(!el) return;
   if(!Array.isArray(lista)){ setHtmlSuave(el, '<div class="nota">sem leitura</div>'); return; }
-  const curto = f => f.replace(/(ltda|s\/a|sa|ind|industria|comercio|de|do|da|e)\.?/gi, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 3).join(" ");
+  const curto = f => f.replace(/\b(ltda|s\/a|sa|ind|industria|comercio|de|do|da|e)\b\.?/gi, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 3).join(" ");
   const porCat = {};
   lista.forEach(p => { p.pct = p.quantidade ? p.saldo / p.quantidade * 100 : 100; (porCat[p.categoria] = porCat[p.categoria] || []).push(p); });
   const nRes = c => porCat[c].filter(p => p.pct <= CFG.compraResiduoPct).length;
@@ -715,7 +725,7 @@ const MAQUINAS = ["Tratores", "Colheitadeiras", "Pulverizadores", "Plantadeiras"
   "Maquinas Pesadas", "Caminhões", "Caminhonetes/Utilitários", "Onibus", "Motocicletas", "Aviões", "Geradores"];
 const ROT_MAQ = { "Maquinas Pesadas": "Máquinas pesadas", "Caminhonetes/Utilitários": "Caminhonetes", "Onibus": "Ônibus" };
 const TIPOS_TAB = ["Tratores", "Colheitadeiras", "Pulverizadores", "Plantadeiras", "Plataformas"];
-const titulo = t => t.toLowerCase().replace(/(^|\s)(?!de|da|do|e)\S/g, c => c.toUpperCase());
+const titulo = t => t.toLowerCase().replace(/(^|\s)(?!de\b|da\b|do\b|e\b)\S/g, c => c.toUpperCase());
 function desenharFrota(a){
   const g = $("frGrid"); if(!g) return;
   if(!a || !a.tipos){ setHtmlSuave(g, '<div class="nota">sem leitura</div>'); setHtmlSuave($("frTab"), ""); return; }
@@ -761,22 +771,116 @@ function desenharInvest(i){
 /* ---------- ESTOQUE POR FAZENDA: uma linha por fazenda; em cada coluna o número e uma barra do tamanho relativo
    (comparada com a maior fazenda daquela coluna), para dar para comparar de longe ---------- */
 function desenharEstoqueFazendas(lista){
+  // Tabela simples para ler de longe: números alinhados à direita, unidade no cabeçalho, cor só nos grupos do cabeçalho.
   const el = $("estFaz"); if(!el) return;
   if(!Array.isArray(lista) || !lista.length){ setHtmlSuave(el, '<div class="nota">sem leitura por fazenda</div>'); return; }
   const ordem = f => { const i = CFG.ordemFazendas.findIndex(n => n.toLowerCase() === f.toLowerCase()); return i < 0 ? 99 : i; };
-  const fz = [...lista].sort((a, b) => ordem(a.fazenda) - ordem(b.fazenda));
-  const max = k => Math.max(1, ...fz.map(f => f[k] || 0));
-  const M = { bovinos: max("bovinos"), soja: max("soja"), milho: max("milho"), diesel: max("diesel") };
-  const cel = (f, k, un, cor) => !f[k] ? `<div class="c vz">–</div>`
-    : `<div class="c"><b>${fmt(f[k])}<small>${un}</small></b><span class="br"><i style="width:${f[k] / M[k] * 100}%;background:${cor}"></i></span></div>`;
-  const bov = f => {
-    if(!f.bovinos) return `<div class="c vz">–</div>`;
-    const w = f.bovinos / M.bovinos * 100, pc = f.confinamento / f.bovinos * 100;
-    return `<div class="c"><b>${fmt(f.bovinos)}<small>cab.</small></b>
-      <span class="br" style="width:${Math.max(w, 2)}%"><i style="width:${pc}%;background:#e6c84a"></i><i style="width:${100 - pc}%;background:#8a7a3a"></i></span>
-      <span class="sb">${f.confinamento ? `conf. ${fmt(f.confinamento)} · ` : ""}pec. ${fmt(f.pecuaria)}</span>
-      ${(window.__negBovFaz || {})[f.fazenda] ? `<span class="sn">negociado ${fmt(window.__negBovFaz[f.fazenda])} cab.</span>` : ""}</div>`;
-  };
-  setHtmlSuave(el, `<div class="r h"><span></span><span>Bovinos <i class="lg" style="--c:#e6c84a"></i>confinamento <i class="lg" style="--c:#8a7a3a"></i>pecuária</span><span>Soja</span><span>Milho</span><span>Diesel</span></div>` +
-    fz.map((f, i) => `<div class="r" style="--i:${i}"><span class="f">${f.fazenda}</span>${bov(f)}${cel(f, "soja", "sc", "#35d07f")}${cel(f, "milho", "sc", "#f2b33d")}${cel(f, "diesel", "L", "#59c3ff")}</div>`).join(""));
+  const neg = window.__negBovFaz || {};
+  const fz = [...lista].sort((a, b) => ordem(a.fazenda) - ordem(b.fazenda)).map(f => ({ ...f, negociado: neg[f.fazenda] || 0 }));
+  const cols = ["bovinos", "confinamento", "pecuaria", "negociado", "soja", "milho", "diesel"];
+  const tot = Object.fromEntries(cols.map(k => [k, fz.reduce((t, f) => t + (f[k] || 0), 0)]));
+  const n = v => v ? fmt(v) : '<span class="z">–</span>';
+  const linha = (nome, f, cls = "") => `<div class="er ${cls}"><span class="f">${nome}</span>${cols.map(k => `<b class="${k}">${n(f[k])}</b>`).join("")}</div>`;
+  setHtmlSuave(el, `
+    <div class="er g"><span></span><span class="gb" style="grid-column:span 4">Bovinos · cabeças</span><span class="gg" style="grid-column:span 2">Grãos · sacas</span><span class="gd">Diesel · L</span></div>
+    <div class="er h"><span></span><span>Total</span><span>Confin.</span><span>Pecuária</span><span>Negociado</span><span>Soja</span><span>Milho</span><span>Estoque</span></div>
+    ${fz.map(f => linha(f.fazenda, f)).join("")}
+    ${linha("Total", tot, "tot")}`);
+}
+
+
+/* ---------- PÁTIO AGORA: uma coluna por fazenda com contrato de grãos ativo; em cada uma, os contratos e os caminhões de
+   EMBARQUE em check-in (BI Painel Checkin) da empresa cliente do contrato. As colunas nascem dos contratos lidos a cada
+   coleta: contrato novo numa fazenda nova cria a coluna sozinho. ---------- */
+// Filial do contrato no Protheus -> fazenda do check-in. Campos de Júlio e Sapezal são filiais (não fazendas): o contrato
+// aparece na coluna da fazenda com o aviso da filial (pedido do Max, 01/12/2026).
+const FILIAL_FAZENDA = { "mt": "Mato Grosso", "mato grosso": "Mato Grosso", "campos de julio": "Mato Grosso", "sapezal": "Panamá",
+  "panama": "Panamá", "promissao": "Promissão", "galheiro": "Galheiro", "tucano": "Tucano", "java": "Java", "ponte de pedra": "Ponte de Pedra" };
+const FILIAL_AVISO = { "campos de julio": "filial Campos de Júlio", "sapezal": "filial Sapezal" };
+const semAcento = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const chaveEmpresa = t => semAcento(t).split(/\s+/).find(w => w.length >= 3 && !["cia", "s/a", "ltda"].includes(w)) || "";
+// "AMAGGI EXPORTACAO E IMPORTACAO LTDA" -> "Amaggi Exportação e Importação"; "ADM DO BRASIL LTDA" -> "ADM do Brasil"
+const empresaCurta = t => titulo((t || "").replace(/\b(LTDA|S\/?A|EIRELI|ME|EPP)\b\.?/gi, "").replace(/\s+/g, " ").trim())
+  .replace(/\bAdm\b/, "ADM").replace(/\bJbs\b/, "JBS").replace(/Exportacao/, "Exportação").replace(/Importacao/, "Importação");
+function esperaDesde(entrada){              // "30/11/2026 10:26" -> "21 h 30" (tempo desde a entrada, pelo relógio da TV)
+  const m = /(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)/.exec(entrada || ""); if(!m) return { txt: "–", h: 0 };
+  const min = Math.max(0, (Date.now() - new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5] + CFG.checkinFusoMin)) / 60000);
+  const h = Math.floor(min / 60), r = Math.round(min % 60);
+  return { txt: h ? `${h} h ${String(r).padStart(2, "0")}` : `${r} min`, h: min / 60 };
+}
+function desenharPatio(graos, checkin){
+  const el = $("ptCols"); if(!el) return;
+  const contratos = (graos || []).flatMap(g => g.contratos.map(c => ({ ...c, produto: g.produto })))
+    .filter(c => c.contratadoSacas - c.entregueSacas > 0);
+  const porFaz = {};
+  contratos.forEach(c => {
+    const f = FILIAL_FAZENDA[semAcento(c.fazenda)] || c.fazenda;
+    (porFaz[f] ??= { contratos: [], caminhoes: [] }).contratos.push({ ...c, aviso: FILIAL_AVISO[semAcento(c.fazenda)] });
+  });
+  const lista = Array.isArray(checkin) ? checkin : [];
+  let fora = 0;
+  lista.forEach(k => {
+    const f = Object.keys(porFaz).find(n => semAcento(n) === semAcento(k.fazenda));
+    const casa = f && porFaz[f].contratos.some(c => chaveEmpresa(c.cliente) === chaveEmpresa(k.empresa));
+    if(casa) porFaz[f].caminhoes.push(k); else fora++;
+  });
+  const ordem = n => { const i = CFG.ordemFazendas.findIndex(x => semAcento(x) === semAcento(n)); return i < 0 ? 99 : i; };
+  const faz = Object.keys(porFaz).sort((a, b) => ordem(a) - ordem(b));
+  const total = faz.reduce((t, f) => t + porFaz[f].caminhoes.length, 0);
+  // fazenda com muitos caminhões ganha coluna mais larga (lista em 2 colunas a partir de 7 caminhões)
+  const colunasDe = d => d.caminhoes.length > 6 ? 2 : 1;
+  el.style.gridTemplateColumns = faz.map(f => `minmax(0,${colunasDe(porFaz[f])}fr)`).join(" ");
+  $("ptResumo").textContent = !Array.isArray(checkin) ? "sem leitura do check-in" : total ? `${total} caminhões aguardando` : "nenhum caminhão aguardando";
+  setHtmlSuave(el, faz.map(f => {
+    const d = porFaz[f];
+    const cs = d.contratos.map(c => `<div class="ptc"><b>${c.ctr}</b> ${c.produto} · ${c.cliente.replace(/ do Brasil| Ltda| S\/?A/gi, "")}
+        <span>faltam ${fmt(c.contratadoSacas - c.entregueSacas)} sc${c.aviso ? ` · <em>${c.aviso}</em>` : ""}</span></div>`).join("");
+    const k = colunasDe(d), cabe = 7 * k, todos = d.caminhoes.sort((a, b) => a.entrada < b.entrada ? -1 : 1);
+    const cam = todos.slice(0, cabe).map(k => {
+      const e = esperaDesde(k.entrada);
+      return `<div class="ptk${e.h >= 12 ? " longo" : ""}"><b>${k.placa}</b><em>${e.txt}</em><span>${titulo(k.motorista)}</span><i>${empresaCurta(k.empresa)}</i></div>`;
+    }).join("");
+    const mais = todos.length > cabe ? `<div class="ptv">+ ${todos.length - cabe} caminhões</div>` : "";
+    return `<section class="ptf"><h4>${f}<small>${d.caminhoes.length ? d.caminhoes.length + " no pátio" : "pátio vazio"}</small></h4>
+      <div class="ptcs">${cs}</div><div class="ptks" style="--k:${k}">${cam || '<div class="ptv">nenhum caminhão em check-in</div>'}${mais}</div></section>`;
+  }).join("") || '<div class="nota">nenhum contrato de grãos com saldo</div>');
+  $("ptNota").textContent = fora ? `${fora} check-in${fora > 1 ? "s" : ""} de embarque de empresas sem contrato de grãos ativo na fazenda não aparecem aqui` : "";
+}
+setInterval(() => { const d = window.DADOS; if(!d) return; if(d.graos) desenharPatio(d.graos, d.visao && d.visao.checkin);
+  desenharPatioBov((d.bovinos || {}).cronograma, d.visao && d.visao.checkin); }, 60000);
+
+
+/* ---------- PÁTIO AGORA (BOVINOS): mesma ideia do de grãos. Uma coluna por fazenda com embarque de gado programado
+   (cronograma do BI de venda); em cima, os próximos embarques da fazenda; embaixo, os caminhões de EMBARQUE em check-in
+   do frigorífico desses embarques (JBS, Marfrig, Agra...). ---------- */
+function desenharPatioBov(cron, checkin){
+  const el = $("pbCols"); if(!el) return;
+  const porFaz = {};
+  (cron || []).forEach(c => (porFaz[c.fazenda] ??= { emb: [], caminhoes: [] }).emb.push(c));
+  const lista = Array.isArray(checkin) ? checkin : [];
+  let fora = 0;
+  lista.forEach(k => {
+    const f = Object.keys(porFaz).find(n => semAcento(n) === semAcento(k.fazenda));
+    const casa = f && porFaz[f].emb.some(c => chaveEmpresa(c.frigorifico) === chaveEmpresa(k.empresa));
+    if(casa) porFaz[f].caminhoes.push(k); else if(f || /frigor|jbs|marfrig|minerva|agra/i.test(k.empresa)) fora++;
+  });
+  const ordem = n => { const i = CFG.ordemFazendas.findIndex(x => semAcento(x) === semAcento(n)); return i < 0 ? 99 : i; };
+  const faz = Object.keys(porFaz).sort((a, b) => ordem(a) - ordem(b));
+  const total = faz.reduce((t, f) => t + porFaz[f].caminhoes.length, 0);
+  const colunasDe = d => d.caminhoes.length > 6 ? 2 : 1;
+  el.style.gridTemplateColumns = faz.map(f => `minmax(0,${colunasDe(porFaz[f])}fr)`).join(" ");
+  $("pbResumo").textContent = !Array.isArray(checkin) ? "sem leitura do check-in" : total ? `${total} caminhões aguardando` : "nenhum caminhão aguardando";
+  setHtmlSuave(el, faz.map(f => {
+    const d = porFaz[f], cab = d.emb.reduce((t, c) => t + c.cabecas, 0);
+    const prox = d.emb.slice(0, 4).map(c => `<div class="ptc"><b>${c.data}</b> ${c.frigorifico.split(" ")[0]} <span>${fmt(c.cabecas)} cab.</span></div>`).join("")
+      + (d.emb.length > 4 ? `<div class="ptc"><span>+ ${d.emb.length - 4} embarques</span></div>` : "");
+    const k = colunasDe(d), cabe = 7 * k, todos = d.caminhoes.sort((a, b) => a.entrada < b.entrada ? -1 : 1);
+    const cam = todos.slice(0, cabe).map(t => {
+      const e = esperaDesde(t.entrada);
+      return `<div class="ptk${e.h >= 12 ? " longo" : ""}"><b>${t.placa}</b><em>${e.txt}</em><span>${titulo(t.motorista)}</span><i>${empresaCurta(t.empresa)}</i></div>`;
+    }).join("") + (todos.length > cabe ? `<div class="ptv">+ ${todos.length - cabe} caminhões</div>` : "");
+    return `<section class="ptf"><h4>${f}<small>${fmt(cab)} cab. programadas · ${d.caminhoes.length ? d.caminhoes.length + " no pátio" : "pátio vazio"}</small></h4>
+      <div class="ptcs">${prox}</div><div class="ptks" style="--k:${k}">${cam || '<div class="ptv">nenhum caminhão em check-in</div>'}</div></section>`;
+  }).join("") || '<div class="nota">nenhum embarque de bovinos programado</div>');
+  $("pbNota").textContent = fora ? `${fora} check-in${fora > 1 ? "s" : ""} de embarque de frigorífico sem embarque programado na fazenda não aparecem aqui` : "";
 }
